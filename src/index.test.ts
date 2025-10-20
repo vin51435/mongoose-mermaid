@@ -4,6 +4,6 @@ import { generateMermaidFromMongoose } from "./index";
 describe("generateMermaidFromMongoose", () => {
   it("returns a mermaid ER diagram string", () => {
     const result = generateMermaidFromMongoose({});
-    expect(result).toContain("erDisagrassm");
+    expect(result).toContain("erDiagram");
   });
 });

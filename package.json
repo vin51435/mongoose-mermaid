@@ -9,7 +9,8 @@
     "lint:ts": "tsc --noEmit",
     "lint": "biome check && npm run lint:ts",
     "lint:fix": "biome check --write",
-    "commit": "commit"
+    "commit": "commit",
+    "prepare": "husky"
   },
   "type": "module",
   "files": [
@@ -48,6 +49,7 @@
     "@semantic-release/npm": "^12.0.2",
     "@semantic-release/release-notes-generator": "^14.1.0",
     "@types/node": "^24.7.0",
+    "husky": "^9.1.7",
     "semantic-release": "^24.2.9",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
