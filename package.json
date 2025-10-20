@@ -1,17 +1,59 @@
 {
   "name": "mongoose-mermaid",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Generate Mermaid ER diagrams automatically from Mongoose schemas.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc",
+    "dev": "ts-node src/index.ts",
+    "test": "vitest run",
+    "lint:ts": "tsc --noEmit",
+    "lint": "biome check && npm run lint:ts",
+    "lint:fix": "biome check --write",
+    "commit": "commit"
   },
-  "keywords": [],
-  "author": "",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.cjs",
+      "import": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "mongoose",
+    "mermaid",
+    "diagram",
+    "schema"
+  ],
+  "author": "Vinay Poojary",
   "license": "ISC",
   "devDependencies": {
+    "@biomejs/biome": "^2.2.5",
+    "@commitlint/cli": "^20.1.0",
+    "@commitlint/config-conventional": "^20.0.0",
+    "@commitlint/prompt-cli": "^20.1.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^11.0.6",
+    "@semantic-release/npm": "^12.0.2",
+    "@semantic-release/release-notes-generator": "^14.1.0",
     "@types/node": "^24.7.0",
+    "semantic-release": "^24.2.9",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "ts-morph": "^27.0.2"
   }
 }
