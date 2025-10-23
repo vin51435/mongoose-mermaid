@@ -38,7 +38,8 @@ type UndefinedKeys<T> = {
  * type Example = { a: string; b?: number; c: boolean | undefined };
  * type Result = MarkOptional<Example>; // { a: string; b?: number; c?: boolean }
  */
-type MarkOptional<T, K extends keyof T = UndefinedKeys<T>> = Omit<T, K> & Partial<Pick<T, K>>;
+type MarkOptional<T, K extends keyof T = UndefinedKeys<T>> = Omit<T, K> &
+  Partial<Pick<T, K>>;
 
 /**
  * Helper type to normalize a type, removing all undefined properties
@@ -48,3 +49,6 @@ type MarkOptional<T, K extends keyof T = UndefinedKeys<T>> = Omit<T, K> & Partia
  */
 type Resolve<T> = { [K in keyof T]: T[K] };
 export type Normalize<T> = Resolve<MarkOptional<T>>;
+
+export const EXTENSIONS = ["ts", "js", "cjs", "mjs"] as const;
+export type Ext = (typeof EXTENSIONS)[number];

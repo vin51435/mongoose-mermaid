@@ -29,7 +29,7 @@ class MongooseMermaid extends Command {
       description: "Path to `mermaid.config.json` or its root folder.",
     }),
     format: Flags.string({
-      options: ["js", "ts"],
+      options: types.EXTENSIONS,
       description: "Choose output language (js or ts).",
     }),
     output: Flags.string({
@@ -53,7 +53,8 @@ class MongooseMermaid extends Command {
 
   static override args = {
     model_path: Args.string({
-      description: "Path to your Mongoose models folder",
+      description:
+        "Path or glob pattern to your Mongoose models. Supports folder paths, specific files, or patterns like './models/**/*.model.{ts,js}'.",
       required: false,
     }),
   };
@@ -77,6 +78,10 @@ class MongooseMermaid extends Command {
           configFileFlags?.output ??
           customConfig.flags.output ??
           "./diagram.mmd",
+        format:
+          configFileFlags?.format ??
+          customConfig.flags.format ??
+          types.EXTENSIONS[0],
       },
       args: {
         ...configFileFlags,
@@ -94,7 +99,7 @@ class MongooseMermaid extends Command {
 
       await this.generateMermaid(customConfig);
     } catch (error) {
-      console.error("error", error);
+      // console.error("error", error);
       this.error(error as Error, { exit: 1 });
     }
   }
@@ -104,7 +109,10 @@ class MongooseMermaid extends Command {
 
     const { flags, args } = await this.getConfig(customConfig);
 
-    const modelsPaths = paths.getModelsPaths(args.model_path);
+    const modelsPaths = paths.getModelsPaths(
+      flags.format as types.Ext,
+      args.model_path
+    );
 
     console.log("inside generateMermaid", flags, args);
     if (flags.debug) {

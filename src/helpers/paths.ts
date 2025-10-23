@@ -1,6 +1,7 @@
 import { glob } from "glob";
 import path from "path";
 import * as fs from "fs";
+import * as types from "../types.js";
 
 export const getConfigFromFile = (
   configPath?: string
@@ -26,45 +27,52 @@ export const getConfigFromFile = (
   return JSON.parse(rawConfig);
 };
 
-export const getModelsPaths = (basePath?: string): string[] => {
-  let modelsPaths: string[];
-  if (basePath && basePath !== "") {
-    // base path, only check that path
-    const { ext } = path.parse(basePath);
+export const getModelsPaths = (
+  ext: types.Ext = types.EXTENSIONS[0],
+  basePath?: string
+): string[] => {
+  let modelsPaths: string[] = [];
 
-    // if path points to a folder, search for ts files in folder.
-    const modelsFolderPath =
-      ext === "" ? path.join(basePath, "*.ts") : basePath;
+  if (basePath && basePath.trim() !== "") {
+    const parsed = path.parse(basePath);
+    const hasGlob = basePath.includes("*");
+    const hasExt = !!parsed.ext;
 
-    console.log("modelsFolderPath", modelsFolderPath);
-
-    modelsPaths = glob.sync(modelsFolderPath, {
-      ignore: "**/node_modules/**",
-    });
-
-    if (modelsPaths.length === 0) {
-      throw new Error(`No model files found found at path "${basePath}".`);
+    // --- Case 1: Explicit glob pattern provided ---
+    if (hasGlob) {
+      modelsPaths = glob.sync(basePath, { ignore: "**/node_modules/**" });
+    }
+    // --- Case 2: File path (explicit file with extension) ---
+    else if (hasExt) {
+      modelsPaths = [basePath];
+    }
+    // --- Case 3: Directory path (no pattern or extension) ---
+    else {
+      const pattern = path.join(basePath, `**/*.model.${ext}`);
+      modelsPaths = glob.sync(pattern, {
+        ignore: "**/node_modules/**",
+      });
     }
 
-    // Put any index files at the end of the array. This ensures that if an index.ts file re-exports models, the parser
-    // picks up the models from the individual files and not the index.ts file so that the tsReader will also pick them up properly
-    modelsPaths.sort((_a, b) => (b.endsWith("index.ts") ? -1 : 0));
-  } else {
-    // no base path, recursive search files in a `models/` folder
-    const modelsFolderPath = `**/models/!(index).ts`;
+    if (modelsPaths.length === 0) {
+      throw new Error(`No model files found at path or pattern "${basePath}".`);
+    }
 
-    modelsPaths = glob.sync(modelsFolderPath, {
+    // Sort so index files come last
+    modelsPaths.sort((a, b) => (b.endsWith("index.ts") ? -1 : 0));
+  } else {
+    // --- Default behavior: recursive search for model files ---
+    const defaultPattern = `**/models/**/*.model.${ext}`;
+    modelsPaths = glob.sync(defaultPattern, {
       ignore: "**/node_modules/**",
     });
 
     if (modelsPaths.length === 0) {
       throw new Error(
-        `Recursive search could not find any model files at "**/models/!(index).ts". Please provide a path to your models folder.`
+        `No model files found with default pattern "${defaultPattern}". Please provide a path or pattern to your models.`
       );
     }
   }
 
-  return modelsPaths.map((filename: string) =>
-    path.join(process.cwd(), filename)
-  );
+  return modelsPaths.map((filename) => path.resolve(process.cwd(), filename));
 };
