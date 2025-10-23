@@ -2,6 +2,7 @@ import { glob } from "glob";
 import path from "path";
 import * as fs from "fs";
 import * as types from "../types.js";
+import * as process from "process";
 
 export const getConfigFromFile = (
   configPath?: string
@@ -14,12 +15,20 @@ export const getConfigFromFile = (
     configPath = defaultPath;
   }
 
-  const { dir, base } = path.parse(configPath);
+  let stat;
+  try {
+    stat = fs.statSync(configPath);
+  } catch {
+    throw new Error(`Config path "${configPath}" does not exist.`);
+  }
 
-  if (!base) configPath = path.join(dir, "erdmaid.config.json");
-  else if (base !== "erdmaid.config.json") {
+  if (stat.isDirectory()) {
+    configPath = path.join(configPath, "erdmaid.config.json");
+  } else if (path.basename(configPath) !== "erdmaid.config.json") {
     throw new Error(
-      `${base} is not a valid config filename. Ensure to provide a path to a erdmaid.config.json file or its parent folder.`
+      `${path.basename(
+        configPath
+      )} is not a valid config filename. Ensure to provide a path to a erdmaid.config.json file or its parent folder.`
     );
   }
 
@@ -48,30 +57,38 @@ export const getModelsPaths = (
     }
     // --- Case 3: Directory path (no pattern or extension) ---
     else {
-      const pattern = path.join(basePath, `**/*.model.${ext}`);
-      modelsPaths = glob.sync(pattern, {
-        ignore: "**/node_modules/**",
-      });
+      const pattern = path.join(basePath, `**/*${ext}`).replace(/\\/g, "/");
+      modelsPaths = glob.sync(pattern, { ignore: "**/node_modules/**" });
     }
 
     if (modelsPaths.length === 0) {
       throw new Error(`No model files found at path or pattern "${basePath}".`);
     }
 
+    // Filter out directories
+    modelsPaths = modelsPaths.filter((p) => {
+      const fullPath = path.resolve(process.cwd(), p);
+      return fs.statSync(fullPath).isFile();
+    });
+
     // Sort so index files come last
-    modelsPaths.sort((a, b) => (b.endsWith("index.ts") ? -1 : 0));
+    modelsPaths.sort((a, b) => (b.endsWith(`index.${ext}`) ? -1 : 0));
   } else {
     // --- Default behavior: recursive search for model files ---
-    const defaultPattern = `**/models/**/*.model.${ext}`;
-    modelsPaths = glob.sync(defaultPattern, {
-      ignore: "**/node_modules/**",
-    });
+    const defaultPattern = `**/*${ext}`;
+    modelsPaths = glob.sync(defaultPattern, { ignore: "**/node_modules/**" });
 
     if (modelsPaths.length === 0) {
       throw new Error(
         `No model files found with default pattern "${defaultPattern}". Please provide a path or pattern to your models.`
       );
     }
+
+    // Filter out directories
+    modelsPaths = modelsPaths.filter((p) => {
+      const fullPath = path.resolve(process.cwd(), p);
+      return fs.statSync(fullPath).isFile();
+    });
   }
 
   return modelsPaths.map((filename) => path.resolve(process.cwd(), filename));

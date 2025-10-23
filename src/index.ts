@@ -108,13 +108,15 @@ class MongooseMermaid extends Command {
     // ux.action.start("Generating Mermaid ER diagram");
 
     const { flags, args } = await this.getConfig(customConfig);
+    console.log("inside generateMermaid", flags, args);
 
     const modelsPaths = paths.getModelsPaths(
       flags.format as types.Ext,
       args.model_path
     );
 
-    console.log("inside generateMermaid", flags, args);
+    console.log("modelsPaths out", modelsPaths);
+
     if (flags.debug) {
       this.log("Debug mode enabled");
       process.env.DEBUG = "1";
