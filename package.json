@@ -6,12 +6,13 @@
     "dev": "tsc --watch --preserveWatchOutput",
     "build": "tsup src/index.ts --format esm,cjs --dts --out-dir dist",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "lint:ts": "tsc --noEmit",
     "lint": "biome check && npm run lint:ts",
     "lint:fix": "biome check --write",
     "commit": "commit",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "vitest run",
+    "test:watch": "vitest --watch"
   },
   "type": "module",
   "files": [
