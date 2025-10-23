@@ -1,6 +1,5 @@
-import { Args, Command, Config, Interfaces, Flags } from "@oclif/core";
+import { Args, Command, Config, Interfaces, Flags, ux } from "@oclif/core";
 import * as types from "./types.js";
-import * as cli from "./helpers/cli.js";
 import * as paths from "./helpers/paths.js";
 
 declare namespace MongooseMermaid {
@@ -29,13 +28,9 @@ class MongooseMermaid extends Command {
       char: "c",
       description: "Path to `mermaid.config.json` or its root folder.",
     }),
-    jsFile: Flags.string({
-      name: "js",
-      description: "Configure Mongoose-mermaid using a JS file.",
-    }),
-    tsFile: Flags.string({
-      name: "ts",
-      description: "Configure Mongoose-mermaid using a TS file.",
+    format: Flags.string({
+      options: ["js", "ts"],
+      description: "Choose output language (js or ts).",
     }),
     output: Flags.string({
       char: "o",
@@ -46,14 +41,14 @@ class MongooseMermaid extends Command {
       char: "d",
       description: "Print the Mermaid diagram instead of writing to file.",
     }),
-    format: Flags.boolean({
+    prettify: Flags.boolean({
       description: "Prettify Mermaid output (recommended for reading).",
       default: true,
     }),
     debug: Flags.boolean({
       description: "Enable verbose logging for debugging.",
     }),
-    help: cli.helpFlag({ char: "h" }),
+    help: Flags.help({ char: "h" }),
   };
 
   static override args = {
@@ -67,8 +62,10 @@ class MongooseMermaid extends Command {
     super(argv, config);
   }
 
-  // @ts-expect-error: temporary unused function
   private async getConfig(customConfig: MongooseMermaid.Config) {
+    console.log("getConfig ran");
+
+    // get config from file
     const configFileFlags: Partial<MongooseMermaid.FlagConfig> =
       paths.getConfigFromFile(customConfig.flags.config);
 
@@ -76,7 +73,6 @@ class MongooseMermaid extends Command {
       flags: {
         ...configFileFlags,
         ...customConfig.flags,
-        config: undefined,
         output:
           configFileFlags?.output ??
           customConfig.flags.output ??
@@ -92,11 +88,32 @@ class MongooseMermaid extends Command {
   async run() {
     const customConfig = await this.parse(MongooseMermaid);
     try {
-      console.log("run ran", customConfig);
-      // await this.generateDiagram(customConfig);
+      console.log("run ran--->", JSON.stringify(customConfig));
+      const config = await this.getConfig(customConfig);
+      console.log("config--->", config);
+
+      await this.generateMermaid(customConfig);
     } catch (error) {
+      console.error("error", error);
       this.error(error as Error, { exit: 1 });
     }
+  }
+
+  async generateMermaid(customConfig: MongooseMermaid.Config) {
+    // ux.action.start("Generating Mermaid ER diagram");
+
+    const { flags, args } = await this.getConfig(customConfig);
+
+    const modelsPaths = paths.getModelsPaths(args.model_path);
+
+    console.log("inside generateMermaid", flags, args);
+    if (flags.debug) {
+      this.log("Debug mode enabled");
+      process.env.DEBUG = "1";
+    }
+
+    // ux.action.stop();
+    return;
   }
 }
 
