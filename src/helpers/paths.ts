@@ -95,12 +95,9 @@ export const getModelsPaths = (
 };
 
 export const getProjectFormat = (baseDir = process.cwd()) => {
-  const defaultFormat = "js";
-  const defaultModule = "cjs";
-
   const result: { language: types.Ext; module: types.Module } = {
-    language: defaultFormat as types.Ext,
-    module: defaultModule as types.Module,
+    language: "js",
+    module: "cjs",
   };
 
   const tsconfigPath = path.join(baseDir, "tsconfig.json");
@@ -110,58 +107,55 @@ export const getProjectFormat = (baseDir = process.cwd()) => {
   if (fs.existsSync(tsconfigPath)) {
     result.language = "ts";
   } else {
-    const hasTsFiles =
-      glob.sync("**/*.ts", {
-        cwd: baseDir,
-        ignore: ["**/node_modules/**", "**/*.d.ts"],
-      }).length > 0;
-    if (hasTsFiles) result.language = "ts";
+    // Avoid scanning massive dirs unnecessarily
+    const tsFiles = glob.sync("**/*.ts", {
+      cwd: baseDir,
+      ignore: ["**/node_modules/**", "**/*.d.ts"],
+      nodir: true,
+      absolute: false,
+    });
+    console.log("tsFiles", tsFiles);
+    if (tsFiles.length > 0) result.language = "ts";
   }
 
   // --- Detect module system (ESM or CommonJS) ---
   if (fs.existsSync(pkgPath)) {
     try {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-      if (pkg.type === "module") {
-        result.module = "esm";
-      } else {
-        // If undefined or explicitly commonjs → default is CJS
-        result.module = "cjs";
-      }
+      const type = pkg.type?.toLowerCase?.();
+      if (type === "module") result.module = "esm";
+      else result.module = "cjs";
     } catch {
-      console.warn("Warning: Could not parse package.json. Assuming CommonJS.");
-      result.module = "cjs";
+      console.warn("⚠️ Could not parse package.json. Assuming CommonJS.");
     }
   } else {
-    // --- No package.json: infer from file extensions ---
+    // Infer from extensions if no package.json
     const hasMjs =
       glob.sync("**/*.mjs", {
         cwd: baseDir,
         ignore: ["**/node_modules/**"],
+        nodir: true,
       }).length > 0;
     const hasCjs =
       glob.sync("**/*.cjs", {
         cwd: baseDir,
         ignore: ["**/node_modules/**"],
+        nodir: true,
       }).length > 0;
 
-    if (
-      !hasCjs &&
-      !hasMjs &&
-      glob.sync("**/*.mjs", { cwd: baseDir }).length > 0 &&
-      glob.sync("**/*.cjs", { cwd: baseDir }).length > 0
-    ) {
-      throw new Error(
-        "Mixed .mjs and .cjs files detected. Project may be hybrid."
+    if (hasMjs && hasCjs) {
+      console.warn(
+        "⚠️ Mixed .mjs and .cjs files detected. Treating as hybrid project."
       );
+      result.module = "esm";
+    } else if (hasMjs) {
+      result.module = "esm";
+    } else if (hasCjs) {
+      result.module = "cjs";
+    } else {
+      // fallback: TypeScript projects often use ESM by default
+      result.module = result.language === "ts" ? "esm" : "cjs";
     }
-
-    console.log({ hasMjs, hasCjs });
-
-    if (hasMjs) result.module = "esm";
-    else if (hasCjs) result.module = "cjs";
-    else if (result.language === "ts") result.module = "esm";
-    else result.module = "cjs";
   }
 
   return result;

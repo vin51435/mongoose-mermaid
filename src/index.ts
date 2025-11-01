@@ -80,10 +80,7 @@ class MongooseMermaid extends Command {
           configFileFlags?.output ??
           customConfig.flags.output ??
           "./diagram.mmd",
-        format:
-          configFileFlags?.format ??
-          customConfig.flags.format ??
-          types.EXTENSIONS[0],
+        format: configFileFlags?.format ?? customConfig.flags.format,
       },
       args: {
         ...configFileFlags,
@@ -110,15 +107,16 @@ class MongooseMermaid extends Command {
     ux.action.start("Generating Mermaid ER diagram");
 
     const { flags, args } = await this.getConfig(customConfig);
-    console.log("inside generateMermaid", flags, args);
+    console.log({ defaultConfig: { flags, args } });
 
     // if file format not provided, default to js
     if (!flags.format || !flags.module) {
       const format = paths.getProjectFormat();
-      console.log("format", format);
-      flags.format = format.language;
-      flags.module = format.module;
+      if (!flags.format) flags.format = format.language;
+      if (!flags.module) flags.module = format.module;
     }
+
+    console.log({ finalConfig: { flags, args } });
 
     const modelsPaths = paths.getModelsPaths(
       flags.format as types.Ext,
