@@ -93,3 +93,76 @@ export const getModelsPaths = (
 
   return modelsPaths.map((filename) => path.resolve(process.cwd(), filename));
 };
+
+export const getProjectFormat = (baseDir = process.cwd()) => {
+  const defaultFormat = "js";
+  const defaultModule = "cjs";
+
+  const result: { language: types.Ext; module: types.Module } = {
+    language: defaultFormat as types.Ext,
+    module: defaultModule as types.Module,
+  };
+
+  const tsconfigPath = path.join(baseDir, "tsconfig.json");
+  const pkgPath = path.join(baseDir, "package.json");
+
+  // --- Detect language (TS or JS) ---
+  if (fs.existsSync(tsconfigPath)) {
+    result.language = "ts";
+  } else {
+    const hasTsFiles =
+      glob.sync("**/*.ts", {
+        cwd: baseDir,
+        ignore: ["**/node_modules/**", "**/*.d.ts"],
+      }).length > 0;
+    if (hasTsFiles) result.language = "ts";
+  }
+
+  // --- Detect module system (ESM or CommonJS) ---
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+      if (pkg.type === "module") {
+        result.module = "esm";
+      } else {
+        // If undefined or explicitly commonjs → default is CJS
+        result.module = "cjs";
+      }
+    } catch {
+      console.warn("Warning: Could not parse package.json. Assuming CommonJS.");
+      result.module = "cjs";
+    }
+  } else {
+    // --- No package.json: infer from file extensions ---
+    const hasMjs =
+      glob.sync("**/*.mjs", {
+        cwd: baseDir,
+        ignore: ["**/node_modules/**"],
+      }).length > 0;
+    const hasCjs =
+      glob.sync("**/*.cjs", {
+        cwd: baseDir,
+        ignore: ["**/node_modules/**"],
+      }).length > 0;
+
+    if (
+      !hasCjs &&
+      !hasMjs &&
+      glob.sync("**/*.mjs", { cwd: baseDir }).length > 0 &&
+      glob.sync("**/*.cjs", { cwd: baseDir }).length > 0
+    ) {
+      throw new Error(
+        "Mixed .mjs and .cjs files detected. Project may be hybrid."
+      );
+    }
+
+    console.log({ hasMjs, hasCjs });
+
+    if (hasMjs) result.module = "esm";
+    else if (hasCjs) result.module = "cjs";
+    else if (result.language === "ts") result.module = "esm";
+    else result.module = "cjs";
+  }
+
+  return result;
+};

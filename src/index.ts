@@ -32,6 +32,10 @@ class MongooseMermaid extends Command {
       options: types.EXTENSIONS,
       description: "Choose output language (js or ts).",
     }),
+    module: Flags.string({
+      options: types.MODULES,
+      description: "Choose output module (esm or cjs).",
+    }),
     output: Flags.string({
       char: "o",
       description:
@@ -64,8 +68,6 @@ class MongooseMermaid extends Command {
   }
 
   private async getConfig(customConfig: MongooseMermaid.Config) {
-    console.log("getConfig ran");
-
     // get config from file
     const configFileFlags: Partial<MongooseMermaid.FlagConfig> =
       paths.getConfigFromFile(customConfig.flags.config);
@@ -105,10 +107,18 @@ class MongooseMermaid extends Command {
   }
 
   async generateMermaid(customConfig: MongooseMermaid.Config) {
-    // ux.action.start("Generating Mermaid ER diagram");
+    ux.action.start("Generating Mermaid ER diagram");
 
     const { flags, args } = await this.getConfig(customConfig);
     console.log("inside generateMermaid", flags, args);
+
+    // if file format not provided, default to js
+    if (!flags.format || !flags.module) {
+      const format = paths.getProjectFormat();
+      console.log("format", format);
+      flags.format = format.language;
+      flags.module = format.module;
+    }
 
     const modelsPaths = paths.getModelsPaths(
       flags.format as types.Ext,
@@ -122,7 +132,7 @@ class MongooseMermaid extends Command {
       process.env.DEBUG = "1";
     }
 
-    // ux.action.stop();
+    ux.action.stop();
     return;
   }
 }

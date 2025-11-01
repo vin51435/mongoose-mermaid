@@ -50,5 +50,8 @@ type MarkOptional<T, K extends keyof T = UndefinedKeys<T>> = Omit<T, K> &
 type Resolve<T> = { [K in keyof T]: T[K] };
 export type Normalize<T> = Resolve<MarkOptional<T>>;
 
-export const EXTENSIONS = ["ts", "js", "cjs", "mjs"] as const;
+export const EXTENSIONS = ["ts", "js"] as const;
 export type Ext = (typeof EXTENSIONS)[number];
+
+export const MODULES = ["cjs", "esm"] as const;
+export type Module = (typeof MODULES)[number];
