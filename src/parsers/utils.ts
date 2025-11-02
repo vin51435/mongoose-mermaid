@@ -1,6 +1,5 @@
 import type { MongooseModel } from "./types.js";
 import * as types from "../types.js";
-import { pathToFileURL } from "url";
 import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 

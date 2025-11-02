@@ -64,7 +64,10 @@ export const registerUserTs = (
       `Multiple tsconfig.json files found. Please specify a more specific --project value.\nPaths found: ${files}`
     );
 
-  const foundPath = path.join(process.cwd(), files[0]);
+  const foundPath = path.isAbsolute(files[0])
+    ? files[0]
+    : path.join(process.cwd(), files[0]);
+
   if (process.env.DEBUG) {
     console.log(
       "tsreader: Registering tsconfig.json with ts-node at path: " + foundPath

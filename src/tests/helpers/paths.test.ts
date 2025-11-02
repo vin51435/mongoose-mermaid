@@ -4,6 +4,7 @@ import * as path from "path";
 import * as os from "os";
 import * as process from "process";
 import {
+  cleanOutputPath,
   getConfigFromFile,
   getModelsPaths,
   getProjectFormat,
@@ -344,5 +345,70 @@ describe("getProjectFormat", () => {
     } finally {
       process.chdir(orig);
     }
+  });
+});
+
+describe("cleanOutputPath", () => {
+  it("returns path unchanged when .mmd file provided", () => {
+    const inPath = path.join("output", "diagram.mmd");
+    expect(cleanOutputPath(inPath)).toBe(inPath);
+  });
+
+  it("throws error for forbidden extension", () => {
+    const inPath = path.join("output", "diagram.svg");
+    expect(() => cleanOutputPath(inPath)).toThrow(
+      "Invalid --ouput argument. Please provide a path to a .mmd file or a folder."
+    );
+  });
+
+  it("throws error for .js extension", () => {
+    const inPath = path.join("some", "file.js");
+    expect(() => cleanOutputPath(inPath)).toThrow(
+      "Invalid --ouput argument. Please provide a path to a .mmd file or a folder."
+    );
+  });
+
+  it("generates diagram.mmd if folder path (no extension) provided", () => {
+    const inPath = path.join("some", "folder");
+    expect(cleanOutputPath(inPath)).toBe(
+      path.join("some", "folder", "diagram.mmd")
+    );
+  });
+
+  it("generates diagram.mmd for nested folders with base that is not a file", () => {
+    const inPath = path.join("a", "b", "c");
+    expect(cleanOutputPath(inPath)).toBe(
+      path.join("a", "b", "c", "diagram.mmd")
+    );
+  });
+
+  it("folder path that ends with slash still works", () => {
+    const inPath = path.join("foo", "bar") + path.sep;
+    // If path ends with separator, base is empty, so we get 'foo/bar/diagram.mmd'
+    expect(cleanOutputPath(inPath)).toBe(
+      path.join("foo", "bar", "diagram.mmd")
+    );
+  });
+
+  it("single filename without extension results in folder+diagram.mmd", () => {
+    expect(cleanOutputPath("output")).toBe(path.join("output", "diagram.mmd"));
+  });
+
+  it("single filename with .mmd returns same", () => {
+    expect(cleanOutputPath("output.mmd")).toBe("output.mmd");
+  });
+
+  it("root path returns root/diagram.mmd", () => {
+    expect(cleanOutputPath(path.sep)).toBe(path.join(path.sep, "diagram.mmd"));
+  });
+
+  it("deep path without extension returns correctly", () => {
+    expect(cleanOutputPath(path.join("tmp", "x", "y"))).toBe(
+      path.join("tmp", "x", "y", "diagram.mmd")
+    );
+  });
+
+  it("handles empty string gracefully", () => {
+    expect(cleanOutputPath("")).toBe(path.join("", "diagram.mmd"));
   });
 });
