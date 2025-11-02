@@ -2,6 +2,22 @@ import { Args, Command, Config, Interfaces, Flags, ux } from "@oclif/core";
 import * as types from "./types.js";
 import * as paths from "./helpers/paths.js";
 import * as tsReader from "./helpers/tsReader.js";
+import * as generator from "./helpers/generator.js";
+import { loadModels, printModels } from "./parsers/utils.js";
+
+type ResolvedConfig = {
+  flags: Omit<
+    MongooseMermaid.FlagConfig,
+    "output" | "format" | "module" | "project" | "tsconfig-path"
+  > & {
+    output: string;
+    project: string;
+    "tsconfig-path": string;
+    format: types.Ext;
+    module: types.Module;
+  };
+  args: MongooseMermaid.Config["args"];
+};
 
 declare namespace MongooseMermaid {
   export type FlagConfig = types.Normalize<
@@ -17,14 +33,6 @@ declare namespace MongooseMermaid {
     args: ArgConfig;
   }
 }
-
-type ResolvedConfig = {
-  flags: Omit<MongooseMermaid.FlagConfig, "output" | "project"> & {
-    output: string;
-    project: string;
-  };
-  args: MongooseMermaid.Config["args"];
-};
 
 class MongooseMermaid extends Command {
   static override id = ".";
@@ -65,9 +73,17 @@ class MongooseMermaid extends Command {
     debug: Flags.boolean({
       description: "Enable verbose logging for debugging.",
     }),
+    "tsconfig-path": Flags.string({
+      description:
+        "Path to your tsconfig.json file. If not provided, it will be detected automatically.",
+    }),
     "no-experimental-resolver": Flags.boolean({
       description:
         "Turn off experimentalResolver of the ts-node. It would help to resolve conflicting issue with some external modules.",
+    }),
+    "dates-as-strings": Flags.boolean({
+      description:
+        "Dates will be typed as strings. Useful for types returned to a frontend by API requests.",
     }),
     help: Flags.help({ char: "h" }),
   };
@@ -91,11 +107,28 @@ class MongooseMermaid extends Command {
     const configFileFlags: Partial<MongooseMermaid.FlagConfig> =
       paths.getConfigFromFile(customConfig.flags.config);
 
+    let format = configFileFlags?.format ?? customConfig.flags.format;
+    let module = configFileFlags?.module ?? customConfig.flags.module;
+
+    // Detect project language & module if not provided
+    if (!format || !module) {
+      const detectedFormat = paths.getProjectFormat();
+      if (!format) format = detectedFormat.language;
+      if (!module) module = detectedFormat.module;
+    }
+
     return {
       flags: {
         ...configFileFlags,
         ...customConfig.flags,
-        format: configFileFlags?.format ?? customConfig.flags.format,
+        format: format as types.Ext,
+        module: module as types.Module,
+        "tsconfig-path":
+          configFileFlags?.["tsconfig-path"] ??
+          customConfig.flags["tsconfig-path"] ??
+          configFileFlags?.project ??
+          customConfig.flags.project ??
+          "./",
         project: configFileFlags?.project ?? customConfig.flags.project ?? "./",
         output:
           configFileFlags?.output ??
@@ -132,15 +165,6 @@ class MongooseMermaid extends Command {
 
     const { flags, args } = config;
 
-    // Detect project language & module if not provided
-    if (!flags.format || !flags.module) {
-      const format = paths.getProjectFormat();
-      if (!flags.format) flags.format = format.language;
-      if (!flags.module) flags.module = format.module;
-    }
-
-    console.log({ finalConfig: { flags, args } });
-
     // Resolve model paths
     const modelsPaths = paths.getModelsPaths(
       flags.format as types.Ext,
@@ -151,9 +175,9 @@ class MongooseMermaid extends Command {
 
     // Handle JS/TS workflow
     if (flags.format === "ts") {
-      await this.handleTS({ ...config, flags, args }, modelsPaths);
+      await this.handleTS(config, modelsPaths);
     } else if (flags.format === "js") {
-      await this.handleJS({ ...config, flags, args }, modelsPaths);
+      await this.handleJS(config, modelsPaths);
     }
 
     ux.action.stop();
@@ -163,13 +187,19 @@ class MongooseMermaid extends Command {
   async handleTS(config: ResolvedConfig, modelsPaths: string[]) {
     const { flags } = config;
     const cleanupTs = tsReader.registerUserTs(
-      flags.project,
+      flags["tsconfig-path"],
       flags["no-experimental-resolver"]
     );
 
     const generatedFilePath = paths.cleanOutputPath(flags.output);
 
     console.log("generatedFilePath", generatedFilePath);
+    let sourceFile = generator.createSourceFile(generatedFilePath);
+    const datesAsStrings = flags["dates-as-strings"];
+
+    const models = loadModels(modelsPaths, flags.module);
+    console.log("models", models);
+    printModels(models);
   }
 
   async handleJS(config: ResolvedConfig, modelsPaths: string[]) {}

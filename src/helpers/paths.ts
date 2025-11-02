@@ -118,7 +118,6 @@ export const getProjectFormat = (baseDir = process.cwd()) => {
       nodir: true,
       absolute: false,
     });
-    console.log("tsFiles", tsFiles);
     if (tsFiles.length > 0) result.language = "ts";
   }
 

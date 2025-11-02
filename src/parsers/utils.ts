@@ -1,6 +1,13 @@
 import type { MongooseModel } from "./types.js";
+import * as types from "../types.js";
+import { pathToFileURL } from "url";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
 
-export const loadModels = (modelsPaths: string[]): MongooseModel[] => {
+export const loadModels = (
+  modelsPaths: string[],
+  moduleType: types.Module
+): MongooseModel[] => {
   // We use a dict with model names as keys to ensure uniqueness. If the user exports the same model twice, we only want to register it once.
   const nameToModelMap: { [modelName: string]: MongooseModel } = {};
 
@@ -11,7 +18,7 @@ export const loadModels = (modelsPaths: string[]): MongooseModel[] => {
     return true;
   };
 
-  modelsPaths.forEach((singleModelPath: string) => {
+  modelsPaths.forEach(async (singleModelPath: string) => {
     let exportedData;
     try {
       if (process.env.DEBUG) {
@@ -21,6 +28,8 @@ export const loadModels = (modelsPaths: string[]): MongooseModel[] => {
       }
 
       exportedData = require(singleModelPath);
+
+      console.log("exportedData", exportedData);
     } catch (err) {
       const error = (err as Error).message?.includes(
         `Cannot find module '${singleModelPath}'`
@@ -31,38 +40,6 @@ export const loadModels = (modelsPaths: string[]): MongooseModel[] => {
     }
 
     const prevSchemaCount = Object.keys(nameToModelMap).length;
-
-    // NOTE: This was used to find the most likely names of the model based on the filename, and only check those properties for mongoose models. Now, we check all properties, but this could be used as a "strict" option down the road.
-
-    // we check each file's export object for property names that would commonly export the schema.
-    // Here is the priority (using the filename as a starting point to determine model name):
-    // default export, model name (ie `User`), model name lowercase (ie `user`), collection name (ie `users`), collection name uppercased (ie `Users`).
-    // If none of those exist, we assume the export object is set to the schema directly
-    /*
-    // if exported data has a default export, use that
-    if (checkAndRegisterModel(exportedData.default) || checkAndRegisterModel(exportedData)) return;
-
-    // if no default export, look for a property matching file name
-    const { name: filenameRoot } = path.parse(singleModelPath);
-
-    // capitalize first char
-    const modelName = filenameRoot.charAt(0).toUpperCase() + filenameRoot.slice(1);
-    const collectionNameUppercased = modelName + "s";
-
-    let modelNameLowercase = filenameRoot.endsWith("s") ? filenameRoot.slice(0, -1) : filenameRoot;
-    modelNameLowercase = modelNameLowercase.toLowerCase();
-
-    const collectionName = modelNameLowercase + "s";
-
-    // check likely names that schema would be exported from
-    if (
-      checkAndRegisterModel(exportedData[modelName]) ||
-      checkAndRegisterModel(exportedData[modelNameLowercase]) ||
-      checkAndRegisterModel(exportedData[collectionName]) ||
-      checkAndRegisterModel(exportedData[collectionNameUppercased])
-    )
-      return;
-    */
 
     // check if exported object is a model
     checkAndRegisterModel(exportedData);
@@ -81,4 +58,31 @@ export const loadModels = (modelsPaths: string[]): MongooseModel[] => {
   });
 
   return Object.values(nameToModelMap);
+};
+
+export const printModels = (models: MongooseModel[]) => {
+  for (const model of models) {
+    console.log(`\nModel: ${model.modelName}`);
+    const schema = model.schema;
+
+    // Get all field definitions
+    for (const [key, pathSchema] of Object.entries(schema.paths)) {
+      console.log(`  ${key}: ${pathSchema.instance}`);
+    }
+
+    // Get schema options
+    console.log("Options:", schema.options);
+
+    // Get virtuals
+    console.log("Virtuals:", Object.keys(schema.virtuals));
+
+    // Get refs (relationships)
+    const refs = Object.entries(schema.paths)
+      .filter(([, p]: any) => p.options?.ref)
+      .map(([key, p]: any) => ({ field: key, ref: p.options.ref }));
+    console.log("Refs:", refs);
+
+    // Get indexes
+    console.log("Indexes:", schema.indexes());
+  }
 };

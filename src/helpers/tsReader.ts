@@ -3,6 +3,8 @@ import path from "path";
 import * as fs from "fs";
 import resolve from "resolve";
 import stripJsonComments from "strip-json-comments";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
 
 export function parseTSConfig(tsconfigFilePath: string) {
   const tsConfigString = fs.readFileSync(tsconfigFilePath, "utf8");
@@ -41,10 +43,19 @@ export const registerUserTs = (
   basePath: string,
   noExperimentalResolver: boolean
 ): (() => void) | null => {
-  const pathToSearch = basePath.endsWith(".json")
-    ? basePath
-    : path.join(basePath, "**/tsconfig.json");
-  const files = glob.sync(pathToSearch, { ignore: "**/node_modules/**" });
+  // Always normalize to POSIX slashes for glob
+  const normalizedBase = basePath.replace(/\\/g, "/");
+
+  const pathToSearch = normalizedBase.endsWith(".json")
+    ? normalizedBase
+    : `${normalizedBase.replace(/\/$/, "")}/**/tsconfig.json`;
+
+  const files = glob.sync(pathToSearch, {
+    ignore: ["**/node_modules/**"],
+    nodir: true,
+  });
+
+  console.log({ pathToSearch, basePath, files });
 
   if (files.length === 0 || !files[0])
     throw new Error(`No tsconfig.json file found at path "${basePath}"`);
@@ -78,6 +89,7 @@ export const registerUserTs = (
       );
     }
     const tsConfig = parseTSConfig(foundPath);
+    console.log({ tsConfig });
 
     if (tsConfig?.compilerOptions?.paths) {
       const baseUrl = path.join(
