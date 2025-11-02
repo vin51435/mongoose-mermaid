@@ -1,6 +1,7 @@
 import { Args, Command, Config, Interfaces, Flags, ux } from "@oclif/core";
 import * as types from "./types.js";
 import * as paths from "./helpers/paths.js";
+import * as tsReader from "./helpers/tsReader.js";
 
 declare namespace MongooseMermaid {
   export type FlagConfig = types.Normalize<
@@ -16,6 +17,14 @@ declare namespace MongooseMermaid {
     args: ArgConfig;
   }
 }
+
+type ResolvedConfig = {
+  flags: Omit<MongooseMermaid.FlagConfig, "output" | "project"> & {
+    output: string;
+    project: string;
+  };
+  args: MongooseMermaid.Config["args"];
+};
 
 class MongooseMermaid extends Command {
   static override id = ".";
@@ -41,6 +50,10 @@ class MongooseMermaid extends Command {
       description:
         "[default: ./diagram.mmd] Path where the generated Mermaid file will be written.",
     }),
+    project: Flags.string({
+      char: "p",
+      description: "[default: ./] Path of your root folder.",
+    }),
     "dry-run": Flags.boolean({
       char: "d",
       description: "Print the Mermaid diagram instead of writing to file.",
@@ -51,6 +64,10 @@ class MongooseMermaid extends Command {
     }),
     debug: Flags.boolean({
       description: "Enable verbose logging for debugging.",
+    }),
+    "no-experimental-resolver": Flags.boolean({
+      description:
+        "Turn off experimentalResolver of the ts-node. It would help to resolve conflicting issue with some external modules.",
     }),
     help: Flags.help({ char: "h" }),
   };
@@ -67,7 +84,9 @@ class MongooseMermaid extends Command {
     super(argv, config);
   }
 
-  private async getConfig(customConfig: MongooseMermaid.Config) {
+  private async getConfig(
+    customConfig: MongooseMermaid.Config
+  ): Promise<ResolvedConfig> {
     // get config from file
     const configFileFlags: Partial<MongooseMermaid.FlagConfig> =
       paths.getConfigFromFile(customConfig.flags.config);
@@ -76,11 +95,12 @@ class MongooseMermaid extends Command {
       flags: {
         ...configFileFlags,
         ...customConfig.flags,
+        format: configFileFlags?.format ?? customConfig.flags.format,
+        project: configFileFlags?.project ?? customConfig.flags.project ?? "./",
         output:
           configFileFlags?.output ??
           customConfig.flags.output ??
           "./diagram.mmd",
-        format: configFileFlags?.format ?? customConfig.flags.format,
       },
       args: {
         ...configFileFlags,
@@ -106,10 +126,13 @@ class MongooseMermaid extends Command {
   async generateMermaid(customConfig: MongooseMermaid.Config) {
     ux.action.start("Generating Mermaid ER diagram");
 
-    const { flags, args } = await this.getConfig(customConfig);
-    console.log({ defaultConfig: { flags, args } });
+    // Merge user config with defaults
+    const config = await this.getConfig(customConfig);
+    console.log({ defaultConfig: config });
 
-    // if file format not provided, default to js
+    const { flags, args } = config;
+
+    // Detect project language & module if not provided
     if (!flags.format || !flags.module) {
       const format = paths.getProjectFormat();
       if (!flags.format) flags.format = format.language;
@@ -118,6 +141,7 @@ class MongooseMermaid extends Command {
 
     console.log({ finalConfig: { flags, args } });
 
+    // Resolve model paths
     const modelsPaths = paths.getModelsPaths(
       flags.format as types.Ext,
       args.model_path
@@ -125,14 +149,30 @@ class MongooseMermaid extends Command {
 
     console.log("modelsPaths out", modelsPaths);
 
-    if (flags.debug) {
-      this.log("Debug mode enabled");
-      process.env.DEBUG = "1";
+    // Handle JS/TS workflow
+    if (flags.format === "ts") {
+      await this.handleTS({ ...config, flags, args }, modelsPaths);
+    } else if (flags.format === "js") {
+      await this.handleJS({ ...config, flags, args }, modelsPaths);
     }
 
     ux.action.stop();
     return;
   }
+
+  async handleTS(config: ResolvedConfig, modelsPaths: string[]) {
+    const { flags } = config;
+    const cleanupTs = tsReader.registerUserTs(
+      flags.project,
+      flags["no-experimental-resolver"]
+    );
+
+    const generatedFilePath = paths.cleanOutputPath(flags.output);
+
+    console.log("generatedFilePath", generatedFilePath);
+  }
+
+  async handleJS(config: ResolvedConfig, modelsPaths: string[]) {}
 }
 
 export const COMMANDS = { MongooseMermaid };

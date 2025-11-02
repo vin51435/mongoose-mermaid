@@ -74,6 +74,10 @@ export const getModelsPaths = (
     // Sort so index files come last
     modelsPaths.sort((a, b) => (b.endsWith(`index.${ext}`) ? -1 : 0));
   } else {
+    console.warn(
+      "No model path provided. Defaulting to recursive search for model files inside current working directory."
+    );
+
     // --- Default behavior: recursive search for model files ---
     const defaultPattern = `**/*${ext}`;
     modelsPaths = glob.sync(defaultPattern, { ignore: "**/node_modules/**" });
@@ -159,4 +163,21 @@ export const getProjectFormat = (baseDir = process.cwd()) => {
   }
 
   return result;
+};
+
+export const cleanOutputPath = (outputPath: string) => {
+  const { dir, base, ext } = path.parse(outputPath);
+
+  // if `ext` is not empty and not .mmd, throw
+  if (ext !== "" && ext !== ".mmd") {
+    throw new Error(
+      "Invalid --ouput argument. Please provide a path to a .mmd file or a folder."
+    );
+  }
+
+  // if extension is empty, means a folder path was provided. Join dir and base to create that path. If filepath was passed, sets to enclosing folder.
+  const folderPath = ext === "" ? path.join(dir, base) : dir;
+  const genFileName = ext === "" ? "diagram.mmd" : base;
+
+  return path.join(folderPath, genFileName);
 };
